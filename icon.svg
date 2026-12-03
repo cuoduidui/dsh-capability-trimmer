@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Capability manager">
+  <rect x="6" y="10" width="52" height="10" rx="5" fill="#3b6fe0"/>
+  <rect x="6" y="27" width="34" height="10" rx="5" fill="#8fb1f5"/>
+  <rect x="6" y="44" width="22" height="10" rx="5" fill="#c9d6ef"/>
+  <circle cx="49" cy="32" r="9" fill="none" stroke="#3b6fe0" stroke-width="3"/>
+  <path d="M45.5 32.5l2.6 2.6 4.6-5.2" fill="none" stroke="#3b6fe0" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="49" cy="49" r="9" fill="none" stroke="#c9d6ef" stroke-width="3"/>
+</svg>

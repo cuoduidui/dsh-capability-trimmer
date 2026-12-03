@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Capability Manager",
+    "description": "Turns what the model can see (skills and MCP tools) into an auditable, trimmable, reversible list: detects overlapping capabilities, disables them at the registry layer (instant and reversible), edits skill descriptions in place, and shows upstream/downstream impact before you turn anything off — saving tokens and wrong-tool mistakes."
+  }
+}
