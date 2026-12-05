@@ -1,5 +1,5 @@
 /**
- * capability-manager, Host half.
+ * capability-trimmer, Host half.
  *
  * Serves one JSON endpoint under the local web origin. The Client half is the
  * settings page; it only renders and calls this endpoint.
@@ -28,16 +28,16 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, readlinkSync, renameSyn
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
-export const name = 'capability-manager'
+export const name = 'capability-trimmer'
 export const inject = ['webServer', 'tools', 'skills', 'agents', 'workingDirectory']
 
 /** The browser module id: DSH requires it to equal the package name. */
-const PACKAGE_NAME = 'dsh-plugin-capability-manager'
+const PACKAGE_NAME = 'dsh-capability-trimmer'
 
 const GATE_FILE = join(homedir(), '.dsh', 'tool-gate.json')
-const STATE_FILE = join(homedir(), '.dsh', 'capability-manager.json')
+const STATE_FILE = join(homedir(), '.dsh', 'capability-trimmer.json')
 const DISABLED_SKILLS = join(homedir(), '.dsh', 'skills-disabled')
-const DIAG_FILE = join(homedir(), '.dsh', 'capability-manager.diag.json')
+const DIAG_FILE = join(homedir(), '.dsh', 'capability-trimmer.diag.json')
 
 /** Same user-level roots DSH's filesystem skill provider reads: ~/.agents/skills
  * and ~/.dsh/skills. Project-level, custom, and bundled roots depend on the
@@ -310,7 +310,7 @@ function restrictAgentTools(ctx, agent, disposers) {
   for (const name of pending) {
     if (!RESTRICT_LOG.has(name)) {
       RESTRICT_LOG.add(name)
-      ctx.logger?.warn?.(`capability-manager: tool "${name}" not yet in global registry; will retry on tools/change`)
+      ctx.logger?.warn?.(`capability-trimmer: tool "${name}" not yet in global registry; will retry on tools/change`)
     }
   }
   if (applicable.length === 0) return
@@ -318,7 +318,7 @@ function restrictAgentTools(ctx, agent, disposers) {
     const dispose = agent.ctx.tools.restrict({ deny: applicable })
     disposers.set(agent.id, dispose)
   } catch (error) {
-    ctx.logger?.warn?.(`capability-manager: restrict failed for agent ${agent.id}: ${error instanceof Error ? error.message : String(error)}`)
+    ctx.logger?.warn?.(`capability-trimmer: restrict failed for agent ${agent.id}: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -364,12 +364,12 @@ function registerSkillShadowForAgent(ctx, agent, name, disposers) {
       disposers.set(key, register(ctx))
       if (!RESTRICT_LOG.has('shadow-global:' + name)) {
         RESTRICT_LOG.add('shadow-global:' + name)
-        ctx.logger?.warn?.(`capability-manager: agent ctx lacks skills; shadow "${name}" fell back to global layer`)
+        ctx.logger?.warn?.(`capability-trimmer: agent ctx lacks skills; shadow "${name}" fell back to global layer`)
       }
     }
   } catch (error) {
     runtimeState.shadowPaths.set(key, 'register-failed')
-    ctx.logger?.warn?.(`capability-manager: skill shadow "${name}" failed: ${error instanceof Error ? error.message : String(error)}`)
+    ctx.logger?.warn?.(`capability-trimmer: skill shadow "${name}" failed: ${error instanceof Error ? error.message : String(error)}`)
   }
 }
 
@@ -403,8 +403,8 @@ function applyRuntime(ctx) {
  * （skills.list({scope: agent}) 与 skill 工具/目录快照同口径），
  * 结果落盘到 shadow-audit 文件，供诊断“禁了还能加载”的泄漏到底漏在哪一层。
  */
-const SHADOW_AUDIT_FILE = join(homedir(), '.dsh', 'capability-manager.shadow-audit.json')
-const SHADOW_DESC = '已由能力管理禁用（注册表层影子覆盖）'
+const SHADOW_AUDIT_FILE = join(homedir(), '.dsh', 'capability-trimmer.shadow-audit.json')
+const SHADOW_DESC = '已由能力裁剪禁用（注册表层影子覆盖）'
 let shadowAuditSeq = 0
 async function auditSkillShadows(ctx) {
   const seq = ++shadowAuditSeq
@@ -485,7 +485,7 @@ export function setToolEnabled(tool, enabled, use = '') {
   if (!enabled) {
     deny.push({
       tool,
-      reason: use ? `与 ${use} 职责重合，保留后者` : '在能力管理页关闭',
+      reason: use ? `与 ${use} 职责重合，保留后者` : '在能力裁剪页关闭',
       use,
     })
   }
@@ -764,9 +764,104 @@ async function readBody(req) {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 
-async function handle(ctx, req, res) {
+/**
+ * Browser-request trust for the panel routes.
+ *
+ * A `webServer` prefix route is matched before DSH's own `/api` fence, so this
+ * plugin has to run the same checks the fence runs: the Host must be loopback
+ * (or the listener's own bind address), an `Origin` must name the same
+ * authority, and `sec-fetch-site: cross-site` is refused. On top of that the
+ * host's `connection.admit()` adds the browser login, which is what keeps a
+ * script on another site from driving this panel through the user's browser.
+ * Without those checks any page the user had open could call these routes,
+ * which is what the market listing warned about.
+ */
+
+const LOOPBACK_HOSTNAME = /^(?:127(?:\.\d{1,3}){3}|::1|\[::1\]|localhost)$/i
+
+function bareHostname(value) {
+  if (typeof value !== 'string' || !value) return ''
+  try {
+    return new URL('http://' + value).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
+function requestFacts(req) {
+  const host = req.headers.host ?? 'localhost'
+  const scheme = req.socket?.encrypted === true ? 'https' : 'http'
+  let url
+  try {
+    url = new URL(req.url ?? '/', `${scheme}://${host}`).href
+  } catch {
+    url = `${scheme}://localhost/`
+  }
+  return { method: req.method ?? 'GET', headers: req.headers, socket: req.socket, url }
+}
+
+/** 0 when the request passes the Host/Origin rules, otherwise the status to answer. */
+function trustRejection(ctx, req) {
+  const host = req.headers.host
+  const hostname = bareHostname(host)
+  if (!hostname) return 403
+  const bind = bareHostname(ctx.webServer?.host)
+  if (!LOOPBACK_HOSTNAME.test(hostname) && !(bind && hostname === bind)) return 403
+
+  const site = req.headers['sec-fetch-site']
+  if (typeof site === 'string' && site.toLowerCase() === 'cross-site') return 403
+
+  const origin = req.headers.origin
+  if (typeof origin === 'string' && origin) {
+    if (origin === 'null') return 403
+    try {
+      if (new URL(origin).host.toLowerCase() !== String(host).toLowerCase()) return 403
+    } catch {
+      return 403
+    }
+  }
+  return 0
+}
+
+/** The host's own admission check (browser login), when the composition provides it. */
+async function admissionRejection(connectionOf, req) {
+  const connection = connectionOf()
+  if (!connection) return 0
+  const facts = requestFacts(req)
+  try {
+    if (typeof connection.admit === 'function') {
+      const answer = await connection.admit(facts)
+      if (answer && typeof answer.rejection === 'number') return answer.rejection
+      if (answer && answer.peer) return 0
+      return 403
+    }
+    if (typeof connection.requestRejection === 'function') {
+      const status = connection.requestRejection(facts)
+      return typeof status === 'number' ? status : 0
+    }
+  } catch {
+    return 403
+  }
+  return 0
+}
+
+/** Answer an untrusted request here. Returns true when it was refused. */
+async function refuse(ctx, req, res, connectionOf) {
+  let status = trustRejection(ctx, req)
+  if (!status) status = await admissionRejection(connectionOf, req)
+  if (!status) return false
+  send(res, status, {
+    error: status === 401
+      ? '需要先登录 DSH：请重新打开启动时打印的那个网址。/ DSH login required: reopen the URL printed at startup.'
+      : '请求来自不受信任的地址，已拒绝。/ Refused: untrusted request origin.',
+  })
+  return true
+}
+
+async function handle(ctx, req, res, connectionOf) {
+  if (await refuse(ctx, req, res, connectionOf)) return
   const url = new URL(req.url ?? '/', 'http://127.0.0.1')
-  const route = url.pathname.replace(/^\/capability-manager/, '')
+  const route = url.pathname.replace(/^\/capability-trimmer/, '')
 
   try {
     if (req.method === 'GET' && (route === '' || route === '/state')) {
@@ -908,11 +1003,35 @@ function watchDiagnostics(ctx, route) {
 
 export function apply(ctx) {
   let route = 'registered'
+  // `connection.admit` is the host's own browser-login fence. Reading that
+  // service needs a context that declares it, so resolve one lazily; a
+  // composition without `connection` keeps the Host/Origin checks only.
+  let connectionCtx
+  let connectionScope
   try {
-    ctx.webServer.register({
+    connectionScope = ctx.inject?.(['connection'], (scoped) => {
+      connectionCtx = scoped
+      return () => {
+        if (connectionCtx === scoped) connectionCtx = undefined
+      }
+    })
+  } catch {
+    // Host without ctx.inject: the direct read below still finds the service.
+  }
+  const connectionOf = () => (connectionCtx ?? ctx).get?.('connection')
+
+  try {
+    // The route is a resource like any other: without this effect a reload or a
+    // bundle removal leaves the old handler answering on the live server, which
+    // is exactly how the pre-1.0.1 path kept serving unauthenticated after the
+    // rename.
+    ctx.effect(() => ctx.webServer.register({
       kind: 'prefix',
-      path: '/capability-manager',
-      handler: (req, res) => handle(ctx, req, res),
+      path: '/capability-trimmer',
+      handler: (req, res) => handle(ctx, req, res, connectionOf),
+    }))
+    ctx.effect(() => () => {
+      void connectionScope?.dispose?.()
     })
   } catch (error) {
     route = error instanceof Error ? error.message : String(error)
@@ -944,7 +1063,7 @@ export function apply(ctx) {
   try {
     applyRuntime(ctx)
   } catch (error) {
-    ctx.logger?.warn?.('capability-manager: initial applyRuntime failed: ' + (error instanceof Error ? error.message : String(error)))
+    ctx.logger?.warn?.('capability-trimmer: initial applyRuntime failed: ' + (error instanceof Error ? error.message : String(error)))
   }
 
   writeDiagnostics(ctx, { route, phase: 'activation', v: 2 })

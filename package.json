@@ -1,16 +1,16 @@
 {
-  "name": "dsh-plugin-capability-manager",
-  "version": "1.0.0",
+  "name": "dsh-capability-trimmer",
+  "version": "1.0.1",
   "private": false,
   "license": "MIT",
   "author": "cuoduidui",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/cuoduidui/dsh-plugin-capability-manager.git"
+    "url": "git+https://github.com/cuoduidui/dsh-capability-trimmer.git"
   },
-  "homepage": "https://github.com/cuoduidui/dsh-plugin-capability-manager#readme",
+  "homepage": "https://github.com/cuoduidui/dsh-capability-trimmer#readme",
   "bugs": {
-    "url": "https://github.com/cuoduidui/dsh-plugin-capability-manager/issues"
+    "url": "https://github.com/cuoduidui/dsh-capability-trimmer/issues"
   },
   "type": "module",
   "description": "Turns what the model can see (skills and MCP tools) into an auditable, trimmable, reversible list: overlap detection, registry-level disable, in-place description editing, and impact graphs.",

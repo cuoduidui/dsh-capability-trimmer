@@ -1,6 +1,6 @@
-# Capability Manager (dsh-plugin-capability-manager)
+# Capability Trimmer (dsh-capability-trimmer)
 
-Adds a "Capability Manager" panel to the DSH conversation view: everything the model can "see" — skills and MCP tools — becomes an **auditable, trimmable, reversible** list.
+Adds a "Capability Trimmer" panel to the DSH conversation view: everything the model can "see" — skills and MCP tools — becomes an **auditable, trimmable, reversible** list.
 
 ## The Problem It Solves
 
@@ -29,3 +29,9 @@ And that "model's view" is normally a black box: how much the current preset act
 - Plugin rows are read-only: preset plugin compositions have no per-row runtime toggle, so the panel only displays them;
 - MCP tool descriptions are served by the MCP server and cannot be edited locally — only disable + "use instead";
 - Upstream/downstream references come from scanning skill bodies for mentions, not from runtime call graphs.
+
+## Security
+
+- The panel routes accept same-origin requests only: `Host` must be loopback (or the listener's own address), an `Origin` must match, and `sec-fetch-site: cross-site` is refused;
+- When the host provides `connection`, DSH's own `connection.admit()` (browser login) runs on top, so an unauthenticated request is answered 401;
+- State stays local (`~/.dsh/capability-trimmer.json` plus skill shadows), nothing is uploaded, and the plugin makes no external network requests.

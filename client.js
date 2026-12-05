@@ -1,11 +1,11 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-plugin-capability-manager',
+  id: 'dsh-capability-trimmer',
   factory(require) {
     const React = require('react')
     const h = React.createElement
     const { useCallback, useEffect, useMemo, useState } = React
 
-    const API = '/capability-manager'
+    const API = '/capability-trimmer'
 
     const STYLE = `
 .cm{display:flex;flex-direction:column;gap:14px;padding:18px 22px 40px;overflow:auto;height:100%;color:var(--dsw-alias-label-primary);font-size:13px;box-sizing:border-box}
@@ -102,7 +102,7 @@ window.__ModuleLoader__.load({
 `
 
     /** 双语文案：zh 为完整基准（测试断言依赖），en 为英文版。键名即身份，不许改。 */
-    const LOCALE_NS = 'capability-manager'
+    const LOCALE_NS = 'capability-trimmer'
     const STRINGS = {
       zh: {
         tab: '能力',
@@ -1041,10 +1041,10 @@ window.__ModuleLoader__.load({
         try {
           if (ctx.locale?.bind) activeT = ctx.locale.bind(LOCALE_NS)
           if (ctx.locale?.register && ctx.effect) {
-            ctx.effect(() => ctx.locale.register(LOCALE_NS, STRINGS), 'capability-manager: locale dictionaries')
+            ctx.effect(() => ctx.locale.register(LOCALE_NS, STRINGS), 'capability-trimmer: locale dictionaries')
           }
         } catch (cause) {
-          console.error('[capability-manager] locale wiring failed', cause)
+          console.error('[capability-trimmer] locale wiring failed', cause)
         }
         // conversation.view 是「对话」「轨迹」所在的那一排（chat=0 / trajectory=10）。
         const options = {
@@ -1057,7 +1057,7 @@ window.__ModuleLoader__.load({
         try {
           ctx.slots.inject('conversation.view', () => ctx.slots.register(options, CapabilityManager))
         } catch (cause) {
-          console.error('[capability-manager] slot registration failed', cause)
+          console.error('[capability-trimmer] slot registration failed', cause)
           ctx.slots.register(options, CapabilityManager)
         }
       },
