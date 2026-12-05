@@ -15,6 +15,9 @@ window.__ModuleLoader__.load({
 .cm-mode[data-state="off"]{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
 .cm-sub{margin:5px 0 0;font-size:12px;line-height:1.55;color:var(--dsw-alias-label-secondary);max-width:70ch}
 .cm-actions{display:flex;gap:8px;align-items:center}
+.cm-progress{position:relative;height:4px;margin:1px 0 2px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
+.cm-progressfill{height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary);transition:width .12s linear}
+.cm-lastcheck{margin:0 0 2px;font-size:11px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
 .cm-btn{padding:6px 13px;border-radius:8px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:12px;cursor:pointer}
 .cm-btn:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .cm-btn:disabled{opacity:.55;cursor:progress}
@@ -111,6 +114,7 @@ window.__ModuleLoader__.load({
         subProviderOff: '当前模式下技能提供者未启用，模型看不到任何技能。',
         presetDefault: '默认模式',
         recheck: '重新检查', checking: '检查中…',
+        lastCheck: '最近检查 ',
         skipTag: '已忽略关闭确认', skipTagTitle: '刷新页面后恢复',
         readFail: '读取失败：',
         firstOpen: '首次打开，正在扫描…',
@@ -188,6 +192,7 @@ window.__ModuleLoader__.load({
         subProviderOff: 'The skill provider is off in this preset — the model sees no skills.',
         presetDefault: 'Default preset',
         recheck: 'Re-scan', checking: 'Scanning…',
+        lastCheck: 'Last checked ',
         skipTag: 'Confirmations skipped', skipTagTitle: 'Restored after page refresh',
         readFail: 'Failed to load: ',
         firstOpen: 'First open, scanning…',
@@ -456,6 +461,13 @@ window.__ModuleLoader__.load({
 
     /** Process-wide cache: leaving the view and coming back must not refetch. */
     const cache = { preset: null, data: null }
+    const LAST_CHECK_KEY = 'capability-trimmer:last-check'
+    const formatLastCheck = (iso) => {
+      const at = new Date(iso)
+      if (Number.isNaN(at.getTime())) return ''
+      const sameDay = at.toDateString() === new Date().toDateString()
+      return sameDay ? at.toLocaleTimeString() : at.toLocaleString()
+    }
 
     function presetOf(snapshot) {
       if (!snapshot) return null
@@ -499,6 +511,14 @@ window.__ModuleLoader__.load({
       const [confirmGraph, setConfirmGraph] = useState(null)
       const [busy, setBusy] = useState(false)
       const [pending, setPending] = useState(() => new Set())
+      const [progress, setProgress] = useState(null)
+      const [lastCheck, setLastCheck] = useState(() => {
+        try {
+          return localStorage.getItem(LAST_CHECK_KEY)
+        } catch {
+          return null
+        }
+      })
 
       const load = useCallback(async (force) => {
         if (!force && cache.data && cache.preset === presetId) {
@@ -515,6 +535,15 @@ window.__ModuleLoader__.load({
           cache.data = payload
           setState(payload)
           setError(null)
+          if (force) {
+            const stamp = new Date().toISOString()
+            setLastCheck(stamp)
+            try {
+              localStorage.setItem(LAST_CHECK_KEY, stamp)
+            } catch {
+              // Storage may be unavailable; the timestamp still shows for this session.
+            }
+          }
         } catch (cause) {
           setError(cause instanceof Error ? cause.message : String(cause))
         } finally {
@@ -524,6 +553,25 @@ window.__ModuleLoader__.load({
 
       // First mount only; every later visit reuses the cache.
       useEffect(() => { load(false) }, [load])
+
+      // 手动重扫：进度条走完停 1 秒再消失，随后显示最近检查时间。
+      const recheck = useCallback(async () => {
+        if (busy || progress !== null) return
+        const startedAt = Date.now()
+        setProgress(4)
+        const ramp = setInterval(() => {
+          setProgress((value) => (value === null ? value : Math.min(88, value + 6)))
+        }, 90)
+        try {
+          await load(true)
+        } finally {
+          clearInterval(ramp)
+          const elapsed = Date.now() - startedAt
+          if (elapsed < 500) await new Promise((resolve) => setTimeout(resolve, 500 - elapsed))
+          setProgress(100)
+          setTimeout(() => setProgress(null), 1000)
+        }
+      }, [busy, load, progress])
 
       const doToggle = useCallback(async (kind, name, enabled, use = '') => {
         const key = `${kind}:${name}`
@@ -767,11 +815,21 @@ window.__ModuleLoader__.load({
               providerOff ? baseTr('subProviderOff') : baseTr('sub')),
           ),
           h('div', { className: 'cm-actions' },
-            h('button', { className: 'cm-btn', type: 'button', disabled: busy, onClick: () => load(true) },
+            h('button', { className: 'cm-btn', type: 'button', disabled: busy || progress !== null, onClick: recheck },
               busy ? baseTr('checking') : baseTr('recheck')),
             skipConfirm ? h('span', { className: 'cm-skiptag', title: baseTr('skipTagTitle') }, baseTr('skipTag')) : null,
           ),
         ),
+
+        progress !== null
+          ? h('div', {
+              className: 'cm-progress',
+              role: 'progressbar',
+              'aria-valuemin': 0,
+              'aria-valuemax': 100,
+              'aria-valuenow': Math.round(progress),
+            }, h('div', { className: 'cm-progressfill', style: { width: `${progress}%` } }))
+          : (lastCheck ? h('p', { className: 'cm-lastcheck' }, baseTr('lastCheck') + formatLastCheck(lastCheck)) : null),
 
         error ? h('div', { className: 'cm-error' }, baseTr('readFail') + `${error}`) : null,
         !state && !error ? h('div', { className: 'cm-empty' }, baseTr('firstOpen')) : null,
