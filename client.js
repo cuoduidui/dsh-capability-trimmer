@@ -23,7 +23,7 @@ window.__ModuleLoader__.load({
 .cm-banner p{margin:3px 0 0;font-size:11.5px;line-height:1.55;color:var(--dsw-alias-label-secondary)}
 .cm-tabs{display:flex;gap:6px;flex-wrap:wrap}
 .cm-tab{padding:5px 12px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
-.cm-tab[aria-selected="true"]{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:#fff}
+.cm-tab[aria-selected="true"]{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);font-weight:600;box-shadow:inset 0 -2px 0 var(--dsw-alias-brand-primary)}
 .cm-tab b{font-weight:600;font-variant-numeric:tabular-nums}
 .cm-tab[data-hot="true"]:not([aria-selected="true"]){border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}
 .cm-search{width:100%;box-sizing:border-box;padding:7px 11px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:inherit;font:inherit;font-size:12.5px;outline:none}
@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
 .cm-switch{flex:0 0 auto;position:relative;width:36px;height:20px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);cursor:pointer;transition:background .15s,border-color .15s;padding:0;margin-top:2px}
 .cm-switch::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--dsw-alias-label-secondary);transition:transform .15s,background .15s}
 .cm-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary)}
-.cm-switch[aria-checked="true"]::after{transform:translateX(16px);background:#fff}
+.cm-switch[aria-checked="true"]::after{transform:translateX(16px);background:var(--dsw-alias-label-primary-foreground)}
 .cm-switch:disabled{opacity:.5;cursor:progress}
 .cm-pair{padding:12px 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .cm-pair:last-child{border-bottom:none}
@@ -84,8 +84,8 @@ window.__ModuleLoader__.load({
 .cm-detaildesc{margin:4px 0 10px;padding:9px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;font-size:12px;line-height:1.6}
 .cm-descedit{width:100%;min-height:88px;box-sizing:border-box;margin-top:6px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;padding:8px 10px;font:inherit;font-size:12px;line-height:1.6;background:var(--dsw-alias-bg-overlay);color:inherit;resize:vertical}
 .cm-desceditbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
-.cm-descmsg{font-size:12px;color:#2e9e63}
-.cm-descmsg--err{color:#c0392b}
+.cm-descmsg{font-size:12px;color:var(--dsw-alias-state-success-primary)}
+.cm-descmsg--err{color:var(--dsw-alias-state-error-primary)}
 .cm-descnote{margin:8px 0 0;font-size:11px;line-height:1.6;color:var(--dsw-alias-label-secondary)}
 .cm-detaildesc b{display:block;font-size:11px;color:var(--dsw-alias-label-secondary);margin-bottom:3px}
 .cm-detaildesc p{margin:0;white-space:pre-wrap;word-break:break-word}
@@ -344,11 +344,12 @@ window.__ModuleLoader__.load({
           }),
           h('text', {
             x: x + 12, y: y + 14, fontSize: center ? 13 : 11.5,
-            fill: center ? '#fff' : (item.strength === 'must' ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)'),
+            fill: center ? 'var(--dsw-alias-label-primary-foreground)' : (item.strength === 'must' ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)'),
           }, shortText(item.label, center ? 28 : 21)),
           h('text', {
             x: x + 12, y: y + 27, fontSize: 9.5,
-            fill: center ? 'rgba(255,255,255,.8)' : 'var(--dsw-alias-label-tertiary)',
+            fill: center ? 'var(--dsw-alias-label-primary-foreground)' : 'var(--dsw-alias-label-tertiary)',
+            fillOpacity: center ? 0.8 : 1,
           }, (item.kind === 'tool' ? baseTr('svgTool') : baseTr('svgSkill')) + (item.hits > 0 ? baseTr('svgHits') + item.hits + baseTr('svgHitsSuffix') : '')),
         )
       }
